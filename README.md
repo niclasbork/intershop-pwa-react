@@ -3,6 +3,8 @@
 Ein **Open-Source React/Next.js Storefront** für [Intershop Commerce Management (ICM)](https://www.intershop.com) — gebaut als moderne, community-freundliche Alternative zur offiziellen Angular-basierten Intershop PWA. Kernidee: **Multi-Tenancy in einem einzigen Build** — ein Tenant (Land/Marke/Shop) ist ein Config-Eintrag, kein eigenes Build-Artefakt.
 
 > **Status:** Funktionsfähiger B2C-Kern-Flow, E2E-getestet gegen den öffentlichen Intershop-Demo-Server: Katalog → Suche → Warenkorb → Registrierung/Login → Checkout → Bestellung.
+>
+> **Live-Demo:** [intershop-pwa-react.vercel.app](https://intershop-pwa-react.vercel.app)
 
 ---
 
@@ -308,7 +310,7 @@ https://develop.icm.intershop.de/INTERSHOP/rest/WFS/inSPIRED-inTRONICS-Site/rest
 - [ ] Mock-Backend für Offline-Entwicklung (siehe oben)
 - [ ] i18n (next-intl), ESLint, Playwright-E2E, CI
 - [ ] CMS-Content (Pagelets) — bewusst spät, komplexester Teil der Referenz-PWA
-- [ ] Veröffentlichung: GitHub-Repo + Vercel-Demo
+- [x] Veröffentlichung: [GitHub-Repo](https://github.com/niclasbork/intershop-pwa-react) + [Vercel-Demo](https://intershop-pwa-react.vercel.app)
 
 ## Lizenz & Verhältnis zu Intershop
 

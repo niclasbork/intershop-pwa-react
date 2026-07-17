@@ -1,0 +1,14 @@
+.breadcrumbs {
+  font-size: 0.85rem;
+  color: var(--color-text-muted);
+  margin-bottom: 1rem;
+
+  a:hover {
+    color: var(--color-primary);
+  }
+}
+
+.separator {
+  margin: 0 0.4rem;
+  opacity: 0.5;
+}

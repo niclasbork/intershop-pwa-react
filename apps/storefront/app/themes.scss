@@ -1,0 +1,32 @@
+// Ein Theme = ein Satz CSS-Variablen. Welches gilt, entscheidet das
+// data-theme-Attribut auf <html>, gesetzt pro Request aus der Tenant-Config.
+// Neue Themes hier ergänzen — kein Build-Mechanismus nötig.
+
+:root,
+[data-theme='inspired'] {
+  --color-primary: #ff6d00;
+  --color-primary-dark: #e05a00;
+  --color-accent: #232323;
+  --color-bg: #ffffff;
+  --color-surface: #f7f7f7;
+  --color-text: #232323;
+  --color-text-muted: #6f6f6f;
+  --color-border: #e4e4e4;
+  --color-sale: #d32f2f;
+  --radius: 8px;
+  --font-brand: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+}
+
+[data-theme='business'] {
+  --color-primary: #0f4a8a;
+  --color-primary-dark: #0a3462;
+  --color-accent: #10263f;
+  --color-bg: #ffffff;
+  --color-surface: #eef2f7;
+  --color-text: #1c2733;
+  --color-text-muted: #5c6b7a;
+  --color-border: #d5dee8;
+  --color-sale: #b71c1c;
+  --radius: 4px;
+  --font-brand: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+}

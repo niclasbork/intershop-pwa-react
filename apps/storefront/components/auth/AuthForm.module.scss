@@ -76,3 +76,15 @@
     font-weight: 600;
   }
 }
+
+/* Sekundäre Aktion im Fließtext, z.B. "Felder leeren" */
+.linkButton {
+  border: none;
+  background: none;
+  padding: 0;
+  font: inherit;
+  color: var(--color-primary);
+  font-weight: 600;
+  cursor: pointer;
+  text-decoration: underline;
+}

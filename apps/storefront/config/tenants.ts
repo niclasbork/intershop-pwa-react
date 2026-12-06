@@ -8,7 +8,7 @@
  *  - channel:  welche Daten aus dem ICM kommen (Sortiment, Preise, Sprache)
  */
 
-export type Feature = 'quotes' | 'wishlist' | 'ratings';
+export type Feature = 'quotes' | 'wishlist' | 'ratings' | 'copilot';
 
 export interface TenantConfig {
   id: string;
@@ -33,7 +33,7 @@ export const tenants: Record<string, TenantConfig> = {
     application: 'rest',
     locale: 'en_US',
     currency: 'USD',
-    features: ['wishlist', 'ratings'],
+    features: ['wishlist', 'ratings', 'copilot'],
   },
   b2b: {
     id: 'b2b',
@@ -44,7 +44,7 @@ export const tenants: Record<string, TenantConfig> = {
     application: 'rest',
     locale: 'en_US',
     currency: 'USD',
-    features: ['quotes', 'ratings'],
+    features: ['quotes', 'ratings', 'copilot'],
   },
 };
 

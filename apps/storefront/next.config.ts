@@ -3,7 +3,7 @@ import type { NextConfig } from 'next';
 const icmBaseUrl = process.env.ICM_BASE_URL ?? 'https://develop.icm.intershop.de';
 
 const nextConfig: NextConfig = {
-  transpilePackages: ['@ish/icm-client'],
+  transpilePackages: ['@ish/icm-client', '@ish/copilot'],
   images: {
     remotePatterns: [
       {

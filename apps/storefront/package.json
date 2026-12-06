@@ -8,10 +8,14 @@
     "start": "next start"
   },
   "dependencies": {
+    "@ai-sdk/react": "^4.0.45",
+    "@ish/copilot": "*",
     "@ish/icm-client": "*",
+    "ai": "^7.0.42",
     "next": "^15.5.0",
     "react": "^19.0.0",
-    "react-dom": "^19.0.0"
+    "react-dom": "^19.0.0",
+    "zod": "^4.4.3"
   },
   "devDependencies": {
     "@types/node": "^22.0.0",

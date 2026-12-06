@@ -3,8 +3,9 @@
 Ein **Open-Source React/Next.js Storefront** für [Intershop Commerce Management (ICM)](https://www.intershop.com) — gebaut als moderne, community-freundliche Alternative zur offiziellen Angular-basierten Intershop PWA. Kernidee: **Multi-Tenancy in einem einzigen Build** — ein Tenant (Land/Marke/Shop) ist ein Config-Eintrag, kein eigenes Build-Artefakt.
 
 > **Status:** Funktionsfähiger B2C-Kern-Flow, E2E-getestet gegen den öffentlichen Intershop-Demo-Server: Katalog → Suche → Warenkorb → Registrierung/Login → Checkout → Bestellung.
+> Der [Einkaufsassistent](#einkaufsassistent-copilot) ist **experimentell** — funktionsfähig, aber bislang nur gegen ein lokales Modell erprobt.
 >
-> **Live-Demo:** [intershop-pwa-react.vercel.app](https://intershop-pwa-react.vercel.app)
+> **Live-Demo:** [intershop-pwa-react.vercel.app](https://intershop-pwa-react.vercel.app) — ohne Assistenten, dort ist kein Modell-Zugang hinterlegt.
 
 ---
 
@@ -15,11 +16,12 @@ Ein **Open-Source React/Next.js Storefront** für [Intershop Commerce Management
 3. [Architektur](#architektur)
 4. [Multi-Tenancy-Konzept](#multi-tenancy-konzept)
 5. [Auth & Sessions](#auth--sessions)
-6. [Tech-Stack](#tech-stack)
-7. [Loslegen](#loslegen)
-8. [Testen](#testen)
-9. [Eigenes Backend statt Demo-Server](#eigenes-backend-statt-demo-server)
-10. [Roadmap](#roadmap)
+6. [Einkaufsassistent (Copilot)](#einkaufsassistent-copilot)
+7. [Tech-Stack](#tech-stack)
+8. [Loslegen](#loslegen)
+9. [Testen](#testen)
+10. [Eigenes Backend statt Demo-Server](#eigenes-backend-statt-demo-server)
+11. [Roadmap](#roadmap)
 
 ---
 
@@ -85,26 +87,35 @@ npm-Workspaces-Monorepo mit strikter Trennung von API-Zugriff und UI:
 ```
 intershop-pwa-react/
 ├── packages/
-│   └── icm-client/                 # @ish/icm-client — framework-agnostisches SDK
+│   ├── icm-client/                 # @ish/icm-client — framework-agnostisches SDK
+│   │   └── src/
+│   │       ├── client.ts           # createIcmClient(): URL-Aufbau, Header-Merge, IcmError
+│   │       ├── types.ts            # saubere Modelle (Category, Product, Money, …)
+│   │       │                       #   + rohe API-Formate (Icm*-Präfix, intern)
+│   │       ├── client.test.ts      # Vitest-Unit-Tests
+│   │       └── services/
+│   │           ├── categories.ts   # getCategoryTree, getCategory (inkl. Breadcrumb-Pfad)
+│   │           ├── products.ts     # getCategoryProducts, getProduct, searchProducts (sortKey)
+│   │           ├── basket.ts       # Warenkorb + Checkout (Adressen, Versand, Zahlung, Merge)
+│   │           ├── token.ts        # OAuth: anonymous / password / refresh_token
+│   │           ├── auth.ts         # Registrierung, Kundendaten, Logout
+│   │           ├── orders.ts       # createOrder, getOrders
+│   │           └── services.test.ts
+│   └── copilot/                    # @ish/copilot — Einkaufsassistent, shop- und anbieterneutral
 │       └── src/
-│           ├── client.ts           # createIcmClient(): URL-Aufbau, Header-Merge, IcmError
-│           ├── types.ts            # saubere Modelle (Category, Product, Money, …)
-│           │                       #   + rohe API-Formate (Icm*-Präfix, intern)
-│           ├── client.test.ts      # Vitest-Unit-Tests
-│           └── services/
-│               ├── categories.ts   # getCategoryTree, getCategory (inkl. Breadcrumb-Pfad)
-│               ├── products.ts     # getCategoryProducts, getProduct, searchProducts (sortKey)
-│               ├── basket.ts       # Warenkorb + Checkout (Adressen, Versand, Zahlung, Merge)
-│               ├── token.ts        # OAuth: anonymous / password / refresh_token
-│               ├── auth.ts         # Registrierung, Kundendaten, Logout
-│               ├── orders.ts       # createOrder, getOrders
-│               └── services.test.ts
+│           ├── types.ts            # CopilotBackend + CopilotRoutes (Austauschpunkte 1 und 2)
+│           ├── model.ts            # Modell/Provider aus Env (Austauschpunkt 3)
+│           ├── prompt.ts           # System-Prompt inkl. „bestellt niemals selbst"
+│           ├── tools.ts            # Tool-Definitionen (AI SDK + zod), defaultCopilotRoutes
+│           └── tools.test.ts       # Vitest gegen ein Fake-Backend
 └── apps/
     └── storefront/                 # Next.js 15 App Router
         ├── config/tenants.ts       # ⭐ Tenant-Definitionen (theme, features, channel)
         ├── middleware.ts           # Hostname→Tenant + Token-Refresh pro Request
         ├── lib/                    # tenant.ts, icm.ts, cart.ts, auth.ts, session.ts, format.ts
+        │                           #   + copilot-backend.ts (ICM-Adapter), checkout-profile.ts
         ├── app/
+        │   ├── api/copilot/        # Route Handler: streamt Modell-Antworten + Tool-Calls
         │   ├── layout.tsx          # setzt data-theme, lädt Navigation + Cart-Badge
         │   ├── themes.scss         # alle Themes als CSS-Variablen-Sätze
         │   ├── page.tsx            # Home (Kategorie-Kacheln)
@@ -167,6 +178,81 @@ ICM 11 nutzt OAuth über den Token-Endpoint `/INTERSHOP/rest/WFS/{channel}/-/tok
 - **Registrierung** (`POST /privatecustomers`) verlangt einen Captcha-Nachweis-Header; der Demo-Server nutzt ReCaptcha-Test-Keys und akzeptiert das Test-Token `null`.
 - Nach ~60 min Inaktivität läuft der refresh_token ab → anonymer Warenkorb ist weg (ICM-Design, in der Angular PWA identisch). Eingeloggte Warenkörbe persistieren im Backend.
 
+## Einkaufsassistent (Copilot)
+
+Ein Chat-Widget, das auf **jeder Seite** läuft (eingehängt im Root-Layout): Es sucht Produkte, füllt den Warenkorb, navigiert durch den Shop und bereitet die Kasse vor. Fachliches Vorbild ist die [Intershop Copilot for Buyers](https://github.com/intershop/intershop-pwa/blob/develop/docs/guides/copilot.md)-Integration der Angular PWA — dort liegt die Agent-Logik allerdings in einem extern gehosteten Flowise-Chatflow, hier im Repo.
+
+**Die harte Grenze:** Der Assistent bestellt nie. Es gibt schlicht kein Werkzeug, das eine Bestellung auslösen könnte — der letzte Klick auf „Jetzt kaufen" gehört immer dem Menschen.
+
+> **Experimenteller Stand.** Der Ablauf funktioniert Ende-zu-Ende gegen das echte ICM, aber das Feature ist jung und in Teilen ungetestet — die offenen Punkte stehen [weiter unten](#stand-und-offene-punkte).
+
+### Ablauf
+
+```
+Chat-Eingabe → /api/copilot (Route Handler)
+                 → Modell (AI SDK, streamText + Tools)
+                 → Tool-Call → CopilotBackend → ICM REST API
+                 → Tool-Ergebnis + UI-Aktion zurück in den Stream
+                      ↳ Browser: navigieren · Seite neu laden · Checkout vorbefüllen
+```
+
+Der Assistent arbeitet auf **derselben Session** wie der Rest des Shops (dasselbe `icm-session`-Cookie): Was er in den Warenkorb legt, liegt auch dort, wenn man das Chat-Fenster schließt.
+
+| Tool | Wirkung |
+| --- | --- |
+| `search_products` | Suche im ICM, zeigt die Treffer zusätzlich auf `/search` |
+| `get_product` | Details, Preis, Verfügbarkeit zu einer SKU |
+| `view_cart` / `update_cart` | Warenkorb lesen · hinzufügen, Menge setzen, entfernen, leeren |
+| `navigate` | Seitenwechsel (Home, Produkt, Kategorie, Warenkorb, Konto, Login, …) |
+| `prepare_checkout` | Öffnet die Kasse mit vorausgefüllter Adresse — **ohne** zu bestellen |
+
+### Checkout-Vorbefüllung
+
+Nennt der Nutzer im Chat Name und Adresse, füllt `prepare_checkout` das Kassenformular vor; darüber steht ein Hinweis „vom Einkaufsassistenten vorausgefüllt — bitte prüfen" samt „Felder leeren". Nennt er nichts, kommt der Assistent nur bis zur Kasse und das Formular bleibt leer — Adressdaten preiszugeben ist eine Entscheidung des Nutzers, keine Voraussetzung.
+
+Die Daten liegen dabei **nur im `sessionStorage` des Browsers** (`lib/checkout-profile.ts`): kein Cookie, das bei jedem Request mitwandert, nichts serverseitig gespeichert, weg beim Schließen des Tabs. Ins ICM gelangen sie erst mit dem manuell abgeschickten Formular.
+
+### Drei Austauschpunkte
+
+Das Paket `@ish/copilot` kennt weder ICM noch React noch einen LLM-Anbieter — es lässt sich deshalb auch vor anderen Storefronts betreiben (etwa der Angular PWA):
+
+1. **Commerce-Backend** — die Tools sprechen ausschließlich gegen das Interface `CopilotBackend` (`searchProducts`, `getCart`, `addToCart`, …). Die ICM-Implementierung ist eine einzige Datei (`apps/storefront/lib/copilot-backend.ts`, ~160 Zeilen). Ein anderes Commerce-System heißt: dieses Interface neu implementieren — Tools, Prompt und Chat-UI bleiben unverändert.
+2. **Routen** — `createCopilotTools({ backend, routes })` bekommt das URL-Schema der jeweiligen Storefront übergeben. `defaultCopilotRoutes` ist das dieses Repos; ein Frontend mit anderen URLs reicht sein eigenes `CopilotRoutes`-Objekt herein.
+3. **Modell/Anbieter** — `packages/copilot/src/model.ts` ist die einzige Stelle mit Anbieterbezug. Zwei Modi, umgeschaltet über eine einzige Env-Zeile:
+
+```bash
+# Lokal, kostenlos (Ollama, LM Studio, vLLM) — gewinnt, sobald gesetzt
+COPILOT_BASE_URL=http://localhost:11434/v1
+COPILOT_LOCAL_MODEL=qwen3
+
+# Vercel AI Gateway, Abrechnung pro Token — greift, wenn COPILOT_BASE_URL leer ist
+AI_GATEWAY_API_KEY=...
+COPILOT_MODEL=anthropic/claude-sonnet-5     # oder openai/gpt-5, google/gemini-…
+```
+
+Beide Blöcke dürfen dauerhaft in der `.env.local` stehen; `COPILOT_BASE_URL` ein- oder auskommentieren entscheidet, welcher greift. Für lokale Server nutzt der Code `@ai-sdk/openai-compatible` (`/chat/completions`) statt `@ai-sdk/openai` — Letzteres spricht die Responses-API, die Ollama & Co. nicht anbieten. Das lokale Modell muss Tool-Calling beherrschen (qwen3, llama3.1+, mistral-nemo).
+
+Ohne konfigurierten Zugang wird das Widget **gar nicht erst ausgeliefert** und `/api/copilot` antwortet mit 404 — der Shop läuft unverändert weiter. Zusätzlich hängt der Assistent am Feature-Flag `copilot` pro Tenant, ist also z.B. nur im B2B-Shop aktivierbar.
+
+### Wiederverwendung in einem anderen Projekt
+
+`@ish/copilot` wird als kompiliertes Paket ausgeliefert (`npm run build:packages` → `dist/`), hat `ai` und `zod` als `peerDependencies` und ist damit auch außerhalb dieses Monorepos konsumierbar. Für ein Frontend mit anderem Framework bleibt die Serverhälfte — dieses Paket plus `@ish/icm-client` — unverändert nutzbar; neu zu schreiben sind nur der HTTP-Endpunkt und das Chat-Widget.
+
+Für einen Express-basierten SSR-Server (z.B. die Angular PWA) tritt `result.pipeUIMessageStreamToResponse(res)` an die Stelle von `toUIMessageStreamResponse()`; auf Client-Seite gibt es `@ai-sdk/angular` als Gegenstück zu `@ai-sdk/react`.
+
+### Stand und offene Punkte
+
+Was **verifiziert** ist: Suche, Warenkorb-Änderungen, Kategorie-Navigation und Checkout-Vorbefüllung laufen Ende-zu-Ende gegen den echten ICM-Demo-Server — im Browser durchgeklickt und zusätzlich deterministisch über einen lokalen Fake-Endpunkt geprüft. Die Tool-Schicht deckt Vitest gegen ein Fake-Backend ab.
+
+Was **noch aussteht**:
+
+- **Kein Test mit einem Cloud-Modell.** Erprobt wurde bisher nur ein lokales Modell (Ollama). Der Weg über das AI Gateway ist konfiguriert, aber nie mit einem echten Key gelaufen.
+- **Qualität hängt stark am Modell.** Kleine lokale Modelle greifen bei Ketten wie „such X und leg's in den Warenkorb" spürbar öfter daneben als ein großes Cloud-Modell. Der Sicherheitsrahmen bleibt davon unberührt — es gibt kein Werkzeug zum Bestellen.
+- **Prompt und Tool-Beschreibungen sind deutsch fest verdrahtet**, der Demo-Katalog dagegen englisch. Der Assistent übersetzt Suchbegriffe zwar selbst, für einen mehrsprachigen Einsatz gehört das aber an die [i18n-Umstellung](#roadmap) gekoppelt.
+- **Keine automatisierten E2E-Tests** für den Chat-Ablauf; die Browser-Durchläufe waren manuell.
+- **Kein Rate-Limiting.** Begrenzt sind bisher nur Kontextlänge (24 Nachrichten), Tool-Schritte (8) und Eingabelänge (500 Zeichen) — pro Anfrage, nicht pro Nutzer. Vor einem öffentlichen Betrieb mit hinterlegtem Key sollte da eine Schranke hin.
+- **Die Wiederverwendung in einem zweiten Projekt ist vorbereitet, aber unbewiesen** — es gibt bislang nur diesen einen Consumer.
+
 ## Tech-Stack
 
 | Baustein | Technologie | Anmerkung |
@@ -177,6 +263,7 @@ ICM 11 nutzt OAuth über den Token-Endpoint `/INTERSHOP/rest/WFS/{channel}/-/tok
 | Styling | SCSS Modules + CSS Custom Properties | kein Tailwind, kein CSS-in-JS |
 | Monorepo | npm workspaces | bewusst ohne Turborepo/Nx |
 | Daten | natives `fetch` | Next.js Data Cache für Katalog (300 s) |
+| Assistent | Vercel AI SDK 7 | Tool-Calling serverseitig, `useChat` im Widget; Anbieter per Env |
 | Tests | Vitest (SDK-Unit-Tests) | `npm test` |
 | PWA | `app/manifest.ts` + eigener Service Worker | cached nur statische Assets — nie Commerce-Daten |
 
@@ -195,12 +282,16 @@ Produktions-Build:
 npm run build && npm run start
 ```
 
-Konfiguration über `.env` (Vorlage: `.env.example`):
+Konfiguration über `apps/storefront/.env.local` (Vorlage: `apps/storefront/.env.example`). Wichtig: Next liest Env-Dateien aus dem Verzeichnis der App, eine `.env` im Repo-Root bleibt wirkungslos.
 
 | Variable | Default | Zweck |
 | --- | --- | --- |
 | `ICM_BASE_URL` | `https://develop.icm.intershop.de` | ICM-Instanz |
 | `DEFAULT_TENANT` | `b2c` | Fallback, wenn kein Hostname matcht |
+| `COPILOT_BASE_URL` | — | Lokaler OpenAI-kompatibler Server → [Assistent](#einkaufsassistent-copilot) kostenlos; hat Vorrang vors Gateway |
+| `COPILOT_LOCAL_MODEL` | `qwen3` | Modell am lokalen Server |
+| `AI_GATEWAY_API_KEY` | — | Aktiviert den Assistenten über das Vercel AI Gateway (kostenpflichtig) |
+| `COPILOT_MODEL` | `anthropic/claude-sonnet-5` | Modell am Gateway |
 
 **Durchklick-Szenario:** Kategorie wählen → Produkt öffnen → in den Warenkorb → registrieren (beliebige Test-E-Mail, Passwort min. 7 Zeichen mit Ziffer) → zur Kasse → Adresse eingeben → „Jetzt kaufen" → Bestellnummer auf der Bestätigungsseite, danach unter „Mein Konto" sichtbar.
 
@@ -305,6 +396,8 @@ https://develop.icm.intershop.de/INTERSHOP/rest/WFS/inSPIRED-inTRONICS-Site/rest
 - [x] Login / Registrierung / Logout inkl. Basket-Merge, Account mit Bestellhistorie
 - [x] Checkout bis zur Bestellung (Versand automatisch, Zahlung auf Rechnung)
 - [x] PWA: Manifest, Icons, Service Worker
+- [x] Einkaufsassistent (**experimentell**): Suche, Warenkorb, Navigation, Checkout-Vorbefüllung — Kaufabschluss bleibt manuell
+- [ ] Assistent belastbar machen: Test mit Cloud-Modell, Rate-Limiting pro Nutzer, mehrsprachige Prompts, E2E-Tests
 - [ ] Facetten-Filter (`/productfilters` ist verifiziert, UI fehlt)
 - [ ] Produktvarianten (Master/Variation), Promotions
 - [ ] Mock-Backend für Offline-Entwicklung (siehe oben)

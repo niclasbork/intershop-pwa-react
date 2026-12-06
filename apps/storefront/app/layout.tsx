@@ -1,12 +1,14 @@
 import type { Metadata } from 'next';
 
 import { getCategoryTree } from '@ish/icm-client';
+import { isCopilotConfigured } from '@ish/copilot';
+import { Copilot } from '@/components/copilot/Copilot';
 import { Header } from '@/components/header/Header';
 import { ServiceWorkerRegistration } from '@/components/pwa/ServiceWorkerRegistration';
 import { getSessionUser } from '@/lib/auth';
 import { getCartCount } from '@/lib/cart';
 import { icmClientFor } from '@/lib/icm';
-import { getTenant } from '@/lib/tenant';
+import { getTenant, hasFeature } from '@/lib/tenant';
 
 import './globals.scss';
 
@@ -31,6 +33,8 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         <main className="container" style={{ paddingTop: '2rem', paddingBottom: '4rem' }}>
           {children}
         </main>
+        {/* Auf jeder Seite verfügbar — und nur, wenn Tenant und Deployment ihn haben wollen. */}
+        {hasFeature(tenant, 'copilot') && isCopilotConfigured() && <Copilot shopName={tenant.name} />}
         <ServiceWorkerRegistration />
       </body>
     </html>

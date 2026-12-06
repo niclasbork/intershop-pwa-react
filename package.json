@@ -9,13 +9,14 @@
     "apps/*"
   ],
   "scripts": {
-    "dev": "npm run dev -w apps/storefront",
-    "build": "npm run build -w apps/storefront",
+    "build:packages": "npm run build -w packages/copilot",
+    "dev": "npm run build:packages && npm run dev -w apps/storefront",
+    "build": "npm run build:packages && npm run build -w apps/storefront",
     "start": "npm run start -w apps/storefront",
     "test": "vitest run packages",
     "test:watch": "vitest packages",
     "format": "prettier --write \"**/*.{ts,tsx,scss,md,json}\"",
-    "typecheck": "tsc --project apps/storefront/tsconfig.json --noEmit"
+    "typecheck": "npm run build:packages && tsc --project apps/storefront/tsconfig.json --noEmit"
   },
   "engines": {
     "node": ">=20"

@@ -1,11 +1,19 @@
-import { headers } from 'next/headers';
+import { cookies, headers } from 'next/headers';
 
-import { Basket, createIcmClient, getCurrentBasket, getProduct, IcmClient } from '@ish/icm-client';
+import {
+  Basket,
+  createBasket,
+  createIcmClient,
+  fetchAnonymousTokens,
+  getCurrentBasket,
+  getProduct,
+  IcmClient,
+} from '@ish/icm-client';
 
 import { TenantConfig } from '@/config/tenants';
 
 import { icmClientFor } from './icm';
-import { CART_TOKEN_HEADER } from './session';
+import { CART_TOKEN_HEADER, serializeSession, sessionCookieName, sessionCookieOptions } from './session';
 
 const ICM_BASE_URL = process.env.ICM_BASE_URL ?? 'https://develop.icm.intershop.de';
 
@@ -32,6 +40,29 @@ export async function getCartToken(_tenant: TenantConfig): Promise<string | unde
   const headerList = await headers();
 
   return headerList.get(CART_TOKEN_HEADER) ?? undefined;
+}
+
+/**
+ * Gültigen Basket-Token sicherstellen: vorhandene Session nutzen oder neue
+ * anonyme Session (OAuth anonymous-Grant) + Basket anlegen und Cookie setzen.
+ *
+ * Nur aus Server Actions oder Route Handlers aufrufen — schreibt ggf. ein Cookie.
+ */
+export async function ensureCartToken(tenant: TenantConfig): Promise<string> {
+  const client = basketClientFor(tenant);
+  const existing = await getCartToken(tenant);
+
+  if (existing && (await getCurrentBasket(client, existing))) {
+    return existing;
+  }
+
+  const tokens = await fetchAnonymousTokens(ICM_BASE_URL, tenant.channel);
+  await createBasket(client, tokens.accessToken);
+
+  const cookieStore = await cookies();
+  cookieStore.set(sessionCookieName(tenant), serializeSession(tokens), sessionCookieOptions(tokens));
+
+  return tokens.accessToken;
 }
 
 export interface CartLineItemView {
